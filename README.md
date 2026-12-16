@@ -30,9 +30,12 @@ Suite integral para la gestión, extracción y verificación de catálogos music
 ### 2. Clonar e Instalar
 Clona el repositorio e instala las dependencias:
 
-1.  `git clone https://github.com/tu_usuario/music-manager-suite.git`
-2.  `cd music-manager-suite`
+1.  `git clone https://github.com/Fontihate/Music-Manager-Suite.git`
+2.  `cd Music-Manager-Suite`
 3.  `pip install -r requirements.txt`
+4.  Copia `.env.example` a `.env` y pon tu usuario y contraseña de SpamMusic.
+
+Con Docker, tras el paso 4: `docker compose up -d --build` y abre `http://localhost:8501`.
 
 ---
 
@@ -56,6 +59,8 @@ La forma más visual y sencilla de usar la herramienta.
     ├── app.py                # 🌟 Interfaz Web Streamlit y lógica de UI
     ├── aoty_screaper.py      # Módulo de scraping para AOTY (Cloudscraper)
     ├── checker_discos.py     # Módulo de automatización (Selenium Headless)
+    ├── test_suite.py         # Pruebas: python test_suite.py
+    ├── .env.example          # Plantilla de las credenciales
     ├── requirements.txt      # Dependencias del proyecto
     └── .env                  # Almacena tus credenciales (Local - Ignorado por Git)
 

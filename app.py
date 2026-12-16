@@ -21,6 +21,8 @@ if 'scrape_results' not in st.session_state:
     st.session_state['scrape_results'] = []
 if 'missing_results' not in st.session_state:
     st.session_state['missing_results'] = None
+if 'unchecked' not in st.session_state:
+    st.session_state['unchecked'] = []
 
 # --- BARRA LATERAL ---
 st.sidebar.title("🎛️ Panel de Control")
@@ -192,21 +194,30 @@ elif modulo == "🔍 Checker Discos":
                     progress_bar.progress(pct, text="Progreso global")
                     status_text.text(f"Analizando: {album} ({current}/{total})")
 
-                lista_faltantes = checker_discos.ejecutar_checker(
-                    lista_discos=datos_input,
-                    user=SPAM_USER,
-                    password=SPAM_PASS,
-                    genero_default=genero_default,
-                    callback_progress=update_checker_progress
-                )
-                
+                try:
+                    lista_faltantes, sin_comprobar = checker_discos.ejecutar_checker(
+                        lista_discos=datos_input,
+                        user=SPAM_USER,
+                        password=SPAM_PASS,
+                        genero_default=genero_default,
+                        callback_progress=update_checker_progress
+                    )
+                except Exception as e:
+                    st.session_state['missing_results'] = None
+                    st.error(f"❌ No se ha podido comprobar: {e}")
+                    st.stop()
+
                 # Guardamos resultado (aunque sea vacío) para indicar que el proceso terminó
                 st.session_state['missing_results'] = lista_faltantes
-        
+                st.session_state['unchecked'] = sin_comprobar
+
         # PASO 2: ENRIQUECER Y EDITAR
         # Solo entramos si missing_results NO es None (es decir, si el checkeo se ha ejecutado)
         if st.session_state['missing_results'] is not None:
-            
+            if st.session_state['unchecked']:
+                st.warning(f"⚠️ {len(st.session_state['unchecked'])} discos sin comprobar por un fallo de la web. No cuentan como faltantes.")
+                st.dataframe(pd.DataFrame(st.session_state['unchecked']), width='stretch')
+
             # Si la lista tiene datos, mostramos la tabla y el enriquecimiento
             if len(st.session_state['missing_results']) > 0:
                 df_missing = pd.DataFrame(st.session_state['missing_results'])
@@ -245,8 +256,11 @@ elif modulo == "🔍 Checker Discos":
                         while not pais_encontrado and intentos < max_intentos:
                             intentos += 1
                             try:
-                                url_artist = f"https://musicbrainz.org/ws/2/artist/?query=artist:{artista}&fmt=json&limit=1"
-                                r_art = requests.get(url_artist, headers=headers, timeout=15)
+                                nombre = str(artista).replace("\\", "\\\\").replace('"', '\\"')
+                                r_art = requests.get(
+                                    "https://musicbrainz.org/ws/2/artist/", headers=headers, timeout=15,
+                                    params={"query": f'artist:"{nombre}"', "fmt": "json", "limit": 1},
+                                )
                                 
                                 if r_art.status_code == 200:
                                     data = r_art.json()
@@ -270,7 +284,8 @@ elif modulo == "🔍 Checker Discos":
                                         pais_encontrado = True
                                 else:
                                     logs.append(f"   ⚠️ Error Server: {r_art.status_code}. Reintentando...")
-                            
+                                    time.sleep(2)
+
                             except Exception as e:
                                 error_msg = str(e)
                                 if "ConnectionAbortedError" in error_msg or "RemoteDisconnected" in error_msg or "ConnectionError" in error_msg:
@@ -306,7 +321,7 @@ elif modulo == "🔍 Checker Discos":
                 st.download_button("⬇️ Descargar CSV Limpio", csv_final, "discos_faltantes_final.csv")
             
             # Si la lista está vacía (pero no None), significa que el checkeo terminó y todo OK
-            else:
+            elif not st.session_state['unchecked']:
                 st.balloons()
                 st.success("🎉 ¡Todo al día! No faltan discos.")
 

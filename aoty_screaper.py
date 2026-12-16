@@ -104,15 +104,21 @@ def obtener_datos_album(scraper, url):
         }
     except Exception: return None
 
+def url_pagina(url_inicial, pagina):
+    """El número de página va en la ruta, antes de los filtros (?genre=…)."""
+    ruta, _, filtros = url_inicial.partition("?")
+    if pagina > 1: ruta = f"{ruta.rstrip('/')}/{pagina}/"
+    return f"{ruta}?{filtros}" if filtros else ruta
+
 def ejecutar_scraper(url_inicial, callback_progress=None):
     scraper = cloudscraper.create_scraper()
     todos_los_discos = []
     pagina = 1
-    url_actual = url_inicial
+    vistos = set()
     
     while True:
         if callback_progress: callback_progress(f"Procesando página {pagina}...")
-        try: r = scraper.get(url_actual, timeout=15)
+        try: r = scraper.get(url_pagina(url_inicial, pagina), timeout=15)
         except Exception: break
         if r.status_code != 200: break
         
@@ -123,15 +129,17 @@ def ejecutar_scraper(url_inicial, callback_progress=None):
         
         links = ["https://www.albumoftheyear.org" + b.find('a')['href'] for b in blocks if b.find('a') and b.find('a').has_attr('href')]
         
-        for link in links:
+        nuevos = [l for l in dict.fromkeys(links) if l not in vistos]
+        if not nuevos: break  # la web repite página: sin esto no acabaría nunca
+        vistos.update(nuevos)
+
+        for link in nuevos:
             time.sleep(random.uniform(0.3, 0.6))
             datos = obtener_datos_album(scraper, link)
             if datos: todos_los_discos.append(datos)
         
         if len(links) < 60: break
         pagina += 1
-        if pagina == 2: url_actual = url_inicial.rstrip('/') + f"/{pagina}/"
-        else: url_actual = re.sub(r'(/\d+/?)$', f'/{pagina}/', url_actual.rstrip("/"))
 
     return todos_los_discos
 

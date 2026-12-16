@@ -1,0 +1,5 @@
+# El .env no puede acabar dentro de la imagen
+.env
+.git
+*.csv
+__pycache__/

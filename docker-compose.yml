@@ -1,8 +1,9 @@
-version: '3.8'
 services:
   music-manager:
     build: .
     container_name: music-manager-suite
+    env_file:
+      - .env
     ports:
       - "8501:8501"
     restart: unless-stopped
